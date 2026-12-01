@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ??
+  (import.meta.env.PROD ? '' : 'http://127.0.0.1:8000')
+).replace(/\/$/, '');
 const TWIN_PATH = '/api/twins/AMB-001';
 
 export type WorkflowRole = 'DOCTOR' | 'PARAMEDIC';
@@ -94,6 +97,9 @@ export interface DatabaseStats {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!API_BASE_URL) {
+    throw new Error('Backend is not configured. This static demo runs in local simulation mode.');
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   if (!response.ok) {
     throw new Error(`Backend request failed (${response.status}).`);
@@ -171,6 +177,11 @@ export function useCoordination() {
   const runIdRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (!API_BASE_URL) {
+      setStatus('OFFLINE');
+      setError('Static demo · shared backend workflow is not configured.');
+      return;
+    }
     try {
       const snapshot = await requestJson<CoordinationSnapshot>(`${TWIN_PATH}/coordination?scope=all`);
       if (runIdRef.current !== snapshot.runId || snapshot.revision >= revisionRef.current) {
@@ -187,6 +198,7 @@ export function useCoordination() {
   }, []);
 
   useEffect(() => {
+    if (!API_BASE_URL) return;
     let active = true;
     let loading = false;
     const load = async () => {

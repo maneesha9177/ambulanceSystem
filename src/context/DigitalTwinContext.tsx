@@ -9,7 +9,10 @@ import type {
 } from '../types/digitalTwin';
 import { downloadReportFile } from '../utils/reportGenerator';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ??
+  (import.meta.env.PROD ? '' : 'http://127.0.0.1:8000')
+).replace(/\/$/, '');
 const WS_BASE_URL = (import.meta.env.VITE_WS_BASE_URL || API_BASE_URL.replace(/^http/, 'ws')).replace(/\/$/, '');
 const API_SCENARIOS: Record<ScenarioType, string> = {
   NORMAL: 'normal',
@@ -1283,6 +1286,15 @@ export const DigitalTwinProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const markConnection = (status: DigitalTwinState['connectionStatus'], synchronizedAt: string) => {
       setState((prev) => ({ ...prev, connectionStatus: status, lastSynchronizedAt: synchronizedAt }));
     };
+
+    if (!apiBase || !socketBase) {
+      markConnection('OFFLINE', 'Static demo · backend is not configured');
+      return () => {
+        disposed = true;
+        backendConnectedRef.current = false;
+        snapshotHandlerRef.current = () => undefined;
+      };
+    }
 
     const applySnapshot = (candidate: unknown) => {
       if (!candidate || typeof candidate !== 'object') return;

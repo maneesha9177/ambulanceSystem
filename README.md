@@ -43,6 +43,10 @@ npm run dev
 
 Open the Vite URL shown in the terminal (normally `http://localhost:5173`). The frontend uses `http://127.0.0.1:8000` and `ws://127.0.0.1:8000` by default. Override these with `.env.local` values based on [.env.example](./.env.example). Backend CORS/WebSocket origins can be configured using [backend/.env.example](./backend/.env.example).
 
+## GitHub Pages demo
+
+Pushing to `main` deploys the frontend to `https://maneesha9177.github.io/ambulanceSystem/`. The hosted site is a static, local-simulation demo; shared API workflows, SQLite persistence, and WebSocket updates require a separately hosted backend. GitHub Pages does not host the FastAPI service.
+
 The role picker only changes the demo presentation; it is not authentication or authorization. When the backend is unavailable, the UI reports **BACKEND OFFLINE** and local demo controls remain available; it does not report a successful live connection. The app labels generated readings as simulated.
 
 ## Checks
