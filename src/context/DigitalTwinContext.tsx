@@ -109,8 +109,8 @@ const INITIAL_STATE: DigitalTwinState = {
 
   patient: {
     id: 'DEMO-P001',
-    name: 'David Vance (Simulated)',
-    age: 58,
+    name: 'Arjun',
+    age: 77,
     gender: 'Male',
     weightKg: 78,
     bloodType: 'O+',

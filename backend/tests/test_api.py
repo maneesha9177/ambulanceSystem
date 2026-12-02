@@ -15,6 +15,8 @@ def test_health_and_snapshot_contract() -> None:
     assert payload["schemaVersion"] == 2
     assert payload["twinId"] == "AMB-001"
     assert payload["state"]["patient"]["id"] == "P-001"
+    assert payload["state"]["patient"]["profile"]["name"] == "Arjun"
+    assert payload["state"]["patient"]["profile"]["age"] == 77
     assert payload["state"]["patient"]["vitals"]["heartRateBpm"] == 82.0
     assert payload["state"]["simulation"]["currentStage"] == "idle"
     assert payload["state"]["simulation"]["stageElapsedSeconds"] == 0.0

@@ -103,8 +103,8 @@ class Vitals(BaseModel):
 class DemoPatientProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(default="David Vance (Simulated)", min_length=1, max_length=80)
-    age: int = Field(default=58, ge=1, le=120)
+    name: str = Field(default="Arjun", min_length=1, max_length=80)
+    age: int = Field(default=77, ge=1, le=120)
     gender: str = Field(default="Male", min_length=1, max_length=30)
     chiefComplaint: str = Field(
         default="Routine simulated monitoring during transport.",
