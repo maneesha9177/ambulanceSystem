@@ -34,6 +34,42 @@ export interface CoordinationMessage {
   acknowledgedBy: WorkflowRole | null;
 }
 
+type CoordinationStatus = 'LOADING' | 'CONNECTED' | 'LOCAL';
+
+const LOCAL_COORDINATION_EVENT = 'smartcare:local-coordination';
+const LOCAL_RUN_ID = 'local-browser-demo';
+let localCoordinationMessages: CoordinationMessage[] = [];
+let localMessageSequence = 0;
+
+const createLocalMessage = (
+  fields: Omit<CoordinationMessage, 'id' | 'runId' | 'status' | 'createdAt' | 'acknowledgedAt' | 'acknowledgedBy'>,
+): CoordinationMessage => ({
+  ...fields,
+  id: `local-${Date.now()}-${++localMessageSequence}`,
+  runId: LOCAL_RUN_ID,
+  status: 'SENT',
+  createdAt: new Date().toISOString(),
+  acknowledgedAt: null,
+  acknowledgedBy: null,
+});
+
+const publishLocalMessages = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(LOCAL_COORDINATION_EVENT));
+  }
+};
+
+const addLocalMessage = (message: CoordinationMessage) => {
+  localCoordinationMessages = [message, ...localCoordinationMessages];
+  publishLocalMessages();
+  return message;
+};
+
+export const clearLocalCoordinationMessages = () => {
+  localCoordinationMessages = [];
+  publishLocalMessages();
+};
+
 interface CoordinationSnapshot {
   runId: string;
   revision: number;
@@ -169,17 +205,20 @@ export async function triggerHospitalEntryToDb(): Promise<{
 }
 
 export function useCoordination() {
-  const [messages, setMessages] = useState<CoordinationMessage[]>([]);
-  const [status, setStatus] = useState<'LOADING' | 'CONNECTED' | 'OFFLINE'>('LOADING');
-  const [error, setError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<CoordinationMessage[]>(() => [...localCoordinationMessages]);
+  const [status, setStatus] = useState<CoordinationStatus>(API_BASE_URL ? 'LOADING' : 'LOCAL');
+  const [error, setError] = useState<string | null>(
+    API_BASE_URL ? null : 'Backend URL is not configured for this static demo.',
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const revisionRef = useRef(-1);
   const runIdRef = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!API_BASE_URL) {
-      setStatus('OFFLINE');
-      setError('Static demo · shared backend workflow is not configured.');
+      setStatus('LOCAL');
+      setError('Backend URL is not configured for this static demo.');
+      setMessages([...localCoordinationMessages]);
       return;
     }
     try {
@@ -192,10 +231,21 @@ export function useCoordination() {
       setStatus('CONNECTED');
       setError(null);
     } catch (requestError) {
-      setStatus('OFFLINE');
+      setStatus('LOCAL');
       setError(requestError instanceof Error ? requestError.message : 'Workflow service is unavailable.');
+      setMessages([...localCoordinationMessages]);
     }
   }, []);
+
+  useEffect(() => {
+    const syncLocalMessages = () => {
+      if (status === 'LOCAL') {
+        setMessages([...localCoordinationMessages]);
+      }
+    };
+    window.addEventListener(LOCAL_COORDINATION_EVENT, syncLocalMessages);
+    return () => window.removeEventListener(LOCAL_COORDINATION_EVENT, syncLocalMessages);
+  }, [status]);
 
   useEffect(() => {
     if (!API_BASE_URL) return;
@@ -218,10 +268,15 @@ export function useCoordination() {
   }, [refresh]);
 
   const runAction = useCallback(
-    async (path: string, init: RequestInit) => {
+    async (path: string, init: RequestInit, createLocal: () => CoordinationMessage) => {
       setIsSubmitting(true);
       setError(null);
       try {
+        if (status === 'LOCAL') {
+          const message = addLocalMessage(createLocal());
+          setMessages([...localCoordinationMessages]);
+          return message;
+        }
         const message = await requestJson<CoordinationMessage>(path, init);
         setMessages((current) => [message, ...current.filter((item) => item.id !== message.id)]);
         return message;
@@ -233,37 +288,84 @@ export function useCoordination() {
         setIsSubmitting(false);
       }
     },
-    [],
+    [status],
   );
 
   const sendDoctorAdvice = useCallback(
-    (draft: DoctorAdviceDraft) =>
-      runAction(`${TWIN_PATH}/coordination/advice`, {
+    (draft: DoctorAdviceDraft) => runAction(
+      `${TWIN_PATH}/coordination/advice`,
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(draft),
+      },
+      () => createLocalMessage({
+        kind: 'DOCTOR_ADVICE',
+        senderRole: 'DOCTOR',
+        recipientRole: 'PARAMEDIC',
+        clinicalObservations: draft.clinicalObservations || null,
+        conditionAssessment: draft.conditionAssessment,
+        simulatedAdvice: draft.simulatedAdvice,
+        immediateCareInstructions: draft.immediateCareInstructions,
+        consultationNotes: draft.consultationNotes || null,
+        content: null,
       }),
+    ),
     [runAction],
   );
 
   const sendNurseObservation = useCallback(
-    (content: string) =>
-      runAction(`${TWIN_PATH}/coordination/observations`, {
+    (content: string) => runAction(
+      `${TWIN_PATH}/coordination/observations`,
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content }),
+      },
+      () => createLocalMessage({
+        kind: 'NURSE_OBSERVATION',
+        senderRole: 'PARAMEDIC',
+        recipientRole: 'DOCTOR',
+        clinicalObservations: null,
+        conditionAssessment: null,
+        simulatedAdvice: null,
+        immediateCareInstructions: null,
+        consultationNotes: null,
+        content,
       }),
+    ),
     [runAction],
   );
 
   const acknowledgeMessage = useCallback(
-    (messageId: string, role: WorkflowRole) =>
-      runAction(`${TWIN_PATH}/coordination/messages/${encodeURIComponent(messageId)}/acknowledge`, {
+    (messageId: string, role: WorkflowRole) => {
+      if (status === 'LOCAL') {
+        const message = localCoordinationMessages.find((item) => item.id === messageId);
+        if (!message) {
+          return Promise.reject(new Error('Message is not available in this browser demo.'));
+        }
+        if (message.recipientRole !== role) {
+          return Promise.reject(new Error('Only the message recipient can acknowledge it.'));
+        }
+        const updated: CoordinationMessage = {
+          ...message,
+          status: 'ACKNOWLEDGED',
+          acknowledgedAt: new Date().toISOString(),
+          acknowledgedBy: role,
+        };
+        localCoordinationMessages = localCoordinationMessages.map((item) => item.id === messageId ? updated : item);
+        publishLocalMessages();
+        return Promise.resolve(updated);
+      }
+      return runAction(`${TWIN_PATH}/coordination/messages/${encodeURIComponent(messageId)}/acknowledge`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role }),
-      }),
-    [runAction],
+      }, () => {
+        throw new Error('Message acknowledgement requires the backend connection.');
+      });
+    },
+    [runAction, status],
   );
 
   return {

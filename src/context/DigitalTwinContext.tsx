@@ -8,6 +8,7 @@ import type {
   PatientData,
 } from '../types/digitalTwin';
 import { downloadReportFile } from '../utils/reportGenerator';
+import { clearLocalCoordinationMessages } from '../hooks/useSharedWorkflow';
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -1026,6 +1027,7 @@ export const DigitalTwinProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const resetSimulation = useCallback(() => {
     requestBackendCommand('/api/simulation/reset');
+    clearLocalCoordinationMessages();
     stageElapsedRef.current = 0;
     setState((prev) => ({
       ...INITIAL_STATE,

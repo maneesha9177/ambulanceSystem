@@ -45,7 +45,7 @@ Open the Vite URL shown in the terminal (normally `http://localhost:5173`). The 
 
 ## GitHub Pages demo
 
-Pushing to `main` deploys the frontend to `https://maneesha9177.github.io/ambulanceSystem/`. The hosted site is a static, local-simulation demo; shared API workflows, SQLite persistence, and WebSocket updates require a separately hosted backend. GitHub Pages does not host the FastAPI service.
+Pushing to `main` deploys the frontend to `https://maneesha9177.github.io/ambulanceSystem/`. The hosted site is a static demo; shared API workflows, SQLite persistence, and WebSocket updates require a separately hosted backend. GitHub Pages does not host the FastAPI service. Doctor/ambulance messages remain interactive in browser-only demo mode, but are not saved to a shared database or delivered to a vehicle until a backend is configured.
 
 The role picker only changes the demo presentation; it is not authentication or authorization. When the backend is unavailable, the UI reports **BACKEND OFFLINE** and local demo controls remain available; it does not report a successful live connection. The app labels generated readings as simulated.
 

@@ -3039,9 +3039,20 @@ select:focus-visible {
 }
 
 .consultation-connection.is-offline,
+.consultation-connection.is-local,
 .consultation-message-status.is-sent {
   background: #fff4e3;
   color: #966216;
+}
+
+.consultation-local-notice {
+  margin: 0;
+  padding: 9px 11px;
+  border-left: 3px solid #ec4899;
+  background: #fdf2f8;
+  color: #831843;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .consultation-disclaimer {
