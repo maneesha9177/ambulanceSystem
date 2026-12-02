@@ -152,10 +152,10 @@ const INITIAL_STATE: DigitalTwinState = {
     oxygenLevelPercent: 94,
     emergencyLightsOn: false,
     sirenOn: false,
-    rearDoorsOpen: true,
+    rearDoorsOpen: false,
     stretcherExtended: false,
     stretcherLocked: true,
-    cutawayActive: true,
+    cutawayActive: false,
     location: {
       lat: 17.7042,
       lng: 83.2214,

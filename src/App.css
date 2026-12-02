@@ -2368,6 +2368,71 @@ select:focus-visible {
   color: #0369a1;
 }
 
+.overview-simple-anatomy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+  padding: 10px 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fcff;
+}
+
+.overview-simple-anatomy > div > span {
+  display: block;
+  margin-bottom: 3px;
+  color: #0284c7;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.overview-simple-anatomy strong {
+  display: block;
+  color: var(--color-navy);
+  font-size: 12px;
+}
+
+.overview-simple-anatomy p {
+  margin: 3px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.overview-simple-anatomy ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overview-simple-anatomy li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  border: 1px solid #dbeafe;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.overview-simple-anatomy li::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  content: '';
+}
+
 .overview-simple-canvas {
   position: relative;
   height: clamp(300px, 34vw, 430px);
@@ -2613,6 +2678,10 @@ select:focus-visible {
 
   .overview-simple-camera-controls {
     justify-content: flex-start;
+  }
+
+  .overview-simple-anatomy {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .overview-simple-canvas {

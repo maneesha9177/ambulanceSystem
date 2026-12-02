@@ -103,6 +103,7 @@ const ALL_DEVICE_IDS: EquipmentDeviceId[] = [
   'ultrasound_scanner',
   'blood_analyzer',
 ];
+const ROUTINE_TRANSPORT_DEVICE_IDS = ALL_DEVICE_IDS.filter((id) => id !== 'mechanical_cpr');
 
 export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
   height = '100%',
@@ -255,7 +256,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
         patientDisplayPhase = 'ON STRETCHER';
         localScanStatusText = 'Bed locked. Running Smart Trauma Scan…';
         if (!manualEquipmentOverride) {
-          ALL_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
+          ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
           selectedDeviceId = 'defib';
         }
         if (focusPatientAfter && stateRef.current.currentStage === 'IDLE') {
@@ -285,7 +286,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
         localScanProgress = 0;
         localScanComplete = false;
         ambulance.setCutaway(true);
-        ALL_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
+        ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
         env.focusCamera('interior', 0.85);
         setCameraPresetRef.current('INTERIOR');
         scanner.startScan();
@@ -315,7 +316,10 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       },
       stowAllDevices: () => {
         manualEquipmentOverride = true;
-        ALL_DEVICE_IDS.forEach((id) => equipment.deactivateDevice(id));
+        ALL_DEVICE_IDS.forEach((id) => {
+          equipment.deactivateDevice(id);
+          equipment.devices[id].group.visible = false;
+        });
         selectedDeviceId = null;
         emitSmartState();
       },
@@ -409,7 +413,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
         ALL_DEVICE_IDS.forEach((id) => equipment.deactivateDevice(id));
         selectedDeviceId = null;
         ambulance.root.position.set(0, 0, 0);
-        beginBedRollIn(true);
+        beginBedRollIn(false);
         return;
       }
 
@@ -475,7 +479,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       }
 
       if (idx >= sensorsIdx && !manualEquipmentOverride && !autoSimDevicesDeployed) {
-        ALL_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
+        ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
         autoSimDevicesDeployed = true;
         selectedDeviceId = 'mechanical_cpr';
         emitSmartState();
@@ -490,12 +494,12 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       ambulance.setCutaway(true);
       ambulance.setDoorsOpen(true);
       patient.setOnStretcher();
-      ALL_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
+      ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
       emitSmartState();
     } else if (stateRef.current.currentStage !== 'IDLE') {
       syncStageTransition(stateRef.current.currentStage);
     } else {
-      beginBedRollIn(true);
+      beginBedRollIn(false);
     }
 
     const animate = () => {

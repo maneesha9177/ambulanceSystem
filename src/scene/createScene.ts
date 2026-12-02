@@ -25,19 +25,19 @@ export const CAMERA_PRESETS: Record<
     target: new THREE.Vector3(0, 1.35, 1.2),
   },
   interior: {
-    pos: new THREE.Vector3(2.35, 2.55, 3.0),
-    target: new THREE.Vector3(-0.2, 1.35, 0.15),
+    pos: new THREE.Vector3(5.8, 4.0, 5.8),
+    target: new THREE.Vector3(0, 1.35, 0.1),
   },
   patient: {
-    pos: new THREE.Vector3(1.55, 2.1, 1.65),
-    target: new THREE.Vector3(-0.32, 1.35, 0.25),
+    pos: new THREE.Vector3(2.6, 2.7, 2.2),
+    target: new THREE.Vector3(-0.3, 1.35, 0.25),
   },
   top: {
     pos: new THREE.Vector3(0.05, 8.6, 1.2),
     target: new THREE.Vector3(0, 1.0, 0.4),
   },
   cutaway: {
-    pos: new THREE.Vector3(5.2, 2.75, 1.6),
+    pos: new THREE.Vector3(7.6, 4.0, 0.2),
     target: new THREE.Vector3(0, 1.35, 0.0),
   },
   equipment: {
@@ -188,32 +188,6 @@ export function createSceneEnvironment(container: HTMLElement): SceneEnvironment
     chevron.position.set(0.24, 0.034, 4.1 + i * 0.65);
     floorGroup.add(chevron);
   }
-
-  // Hospital bay overhead light arch
-  const archMat = new THREE.MeshStandardMaterial({
-    color: '#dbeafe',
-    roughness: 0.3,
-    metalness: 0.5,
-  });
-  const archGlowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
-
-  const pillarLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.6, 0.22), archMat);
-  pillarLeft.position.set(-3.3, 2.3, 4.8);
-  pillarLeft.castShadow = true;
-  floorGroup.add(pillarLeft);
-
-  const pillarRight = pillarLeft.clone();
-  pillarRight.position.x = 3.3;
-  floorGroup.add(pillarRight);
-
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(6.82, 0.22, 0.26), archMat);
-  beam.position.set(0, 4.6, 4.8);
-  beam.castShadow = true;
-  floorGroup.add(beam);
-
-  const beamLightBar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.05, 0.08), archGlowMat);
-  beamLightBar.position.set(0, 4.48, 4.8);
-  floorGroup.add(beamLightBar);
 
   scene.add(floorGroup);
 

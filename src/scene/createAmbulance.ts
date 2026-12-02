@@ -37,7 +37,17 @@ function createSideLiveryTexture(isRightSide = false): THREE.CanvasTexture {
   // Transparent background so the sculpted 3D van shell & wheel arches show seamlessly
   ctx.clearRect(0, 0, 1024, 384);
 
-  // Horizontal red-orange emergency stripe (sits around Y = 1.04 on the 3D van)
+  // Reflective red/amber checker band with a lower red safety stripe.
+  const checkerY = 298;
+  const checkerWidth = 48;
+  for (let x = 0; x < canvas.width; x += checkerWidth) {
+    ctx.fillStyle = Math.floor(x / checkerWidth) % 2 === 0 ? '#e63928' : '#f6bd35';
+    ctx.fillRect(x, checkerY, checkerWidth, 24);
+  }
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '700 15px Inter, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ADVANCED LIFE SUPPORT', 512, 291);
   ctx.fillStyle = '#e63928';
   ctx.fillRect(0, 324, 1024, 24);
 
@@ -143,6 +153,30 @@ function createCrossTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#e63928';
     ctx.fillRect(102, 42, 52, 172);
     ctx.fillRect(42, 102, 172, 52);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRearMarkingTexture(label: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(8, 8, 496, 176);
+    ctx.strokeStyle = '#e63928';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 496, 176);
+    createStarOfLife(ctx, 86, 96, 54, '#1d4ed8');
+    ctx.fillStyle = '#1d4ed8';
+    ctx.font = label === '108' ? '900 76px Inter, Arial, sans-serif' : '900 39px Inter, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, 318, 111);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -333,6 +367,7 @@ export function createAmbulance(): SmartAmbulanceController {
   const rampStripR = rampStripL.clone();
   rampStripR.position.x = 0.68;
   root.add(rampStripR);
+  const rampParts = [rampMesh, rampStripL, rampStripR];
 
   // 2. Sleek Van Outer Body Shell (Left & Right Sculpted Side Panels + Livery)
   const vanSideGeo = createVanSideGeometry(0.08);
@@ -629,6 +664,12 @@ export function createAmbulance(): SmartAmbulanceController {
   const leftDoorStripe = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.18, 0.095), stripeRedMat);
   leftDoorStripe.position.set(0.525, -0.35, 0);
   leftDoorPivot.add(leftDoorStripe);
+  const leftDoorMarking = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.36),
+    new THREE.MeshBasicMaterial({ map: createRearMarkingTexture('108'), transparent: true }),
+  );
+  leftDoorMarking.position.set(0.525, -0.69, 0.052);
+  leftDoorPivot.add(leftDoorMarking);
   root.add(leftDoorPivot);
 
   const rightDoorPivot = new THREE.Group();
@@ -646,6 +687,12 @@ export function createAmbulance(): SmartAmbulanceController {
   const rightDoorStripe = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.18, 0.095), stripeRedMat);
   rightDoorStripe.position.set(-0.525, -0.35, 0);
   rightDoorPivot.add(rightDoorStripe);
+  const rightDoorMarking = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.94, 0.36),
+    new THREE.MeshBasicMaterial({ map: createRearMarkingTexture('AMBULANCE'), transparent: true }),
+  );
+  rightDoorMarking.position.set(-0.525, -0.69, 0.052);
+  rightDoorPivot.add(rightDoorMarking);
   root.add(rightDoorPivot);
 
   let targetDoorAngle = (122 * Math.PI) / 180;
@@ -741,9 +788,23 @@ export function createAmbulance(): SmartAmbulanceController {
   bulkheadShelf.position.set(0.82, 1.6, -0.92);
   root.add(bulkheadShelf);
 
-  const upperCab = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.44, 2.85), trimBlueMat);
+  const upperCab = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.44, 2.85), cabinetMat);
   upperCab.position.set(-0.93, 2.36, 0.32);
   root.add(upperCab);
+
+  const upperCabFaceX = -0.76;
+  const upperCabAccent = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.035, 2.76), trimBlueMat);
+  upperCabAccent.position.set(upperCabFaceX, 2.55, 0.32);
+  root.add(upperCabAccent);
+  for (const z of [-0.38, 0.34, 1.06]) {
+    const doorSeam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.36, 0.018), chromeMat);
+    doorSeam.position.set(upperCabFaceX, 2.36, z);
+    root.add(doorSeam);
+
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, 0.12), chromeMat);
+    handle.position.set(upperCabFaceX + 0.015, 2.23, z - 0.25);
+    root.add(handle);
+  }
 
   const crossTex = createCrossTexture();
   const innerCross = new THREE.Mesh(
@@ -810,26 +871,58 @@ export function createAmbulance(): SmartAmbulanceController {
     }
   }
 
-  const mattressMat = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.62 });
+  const mattressMat = new THREE.MeshStandardMaterial({ color: '#f47c4b', roughness: 0.68 });
   const mattress = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 1.88), mattressMat);
   mattress.position.set(-0.3, 1.17, 0.25);
   mattress.castShadow = true;
   mattress.receiveShadow = true;
   stretcher.add(mattress);
 
+  const mattressPipingMat = new THREE.MeshStandardMaterial({ color: '#d95635', roughness: 0.6 });
+  for (const sx of [-0.63, 0.03]) {
+    const piping = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.025, 1.72), mattressPipingMat);
+    piping.position.set(sx, 1.18, 0.25);
+    stretcher.add(piping);
+  }
+
   const pillow = new THREE.Mesh(
     new THREE.BoxGeometry(0.42, 0.075, 0.28),
-    new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.7 }),
+    new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.7 }),
   );
   pillow.position.set(-0.3, 1.27, -0.5);
   stretcher.add(pillow);
+
+  const restraintMat = new THREE.MeshStandardMaterial({ color: '#eab54d', roughness: 0.58 });
+  const buckleMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.32, metalness: 0.45 });
+  for (const z of [-0.08, 0.46, 0.91]) {
+    const restraint = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.035, 0.09), restraintMat);
+    restraint.position.set(-0.3, 1.48, z);
+    stretcher.add(restraint);
+
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.075), buckleMat);
+    buckle.position.set(-0.3, 1.505, z);
+    stretcher.add(buckle);
+  }
 
   const railMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.75, roughness: 0.25 });
   for (const sx of [-0.64, 0.04]) {
     const railTop = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.15, 10), railMat);
     railTop.rotation.x = Math.PI / 2;
-    railTop.position.set(sx, 1.35, 0.18);
+    railTop.position.set(sx, 1.43, 0.18);
     stretcher.add(railTop);
+
+    for (const z of [-0.38, 0.74]) {
+      const railSupport = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 8), railMat);
+      railSupport.position.set(sx, 1.33, z);
+      stretcher.add(railSupport);
+    }
+  }
+
+  for (const sx of [-0.58, -0.02]) {
+    const lowerFrameRail = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.55, 10), chromeMat);
+    lowerFrameRail.rotation.x = Math.PI / 2;
+    lowerFrameRail.position.set(sx, 0.77, 0.25);
+    stretcher.add(lowerFrameRail);
   }
 
   // Floor lock indicator near rear of gurney
@@ -871,6 +964,9 @@ export function createAmbulance(): SmartAmbulanceController {
 
   function setDoorsOpen(open: boolean) {
     targetDoorAngle = open ? (122 * Math.PI) / 180 : 0;
+    rampParts.forEach((part) => {
+      part.visible = open;
+    });
   }
 
   function setStretcherExtended(extended: boolean, immediate = false) {

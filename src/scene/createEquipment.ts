@@ -87,6 +87,8 @@ function makeBasePad(color = '#00e5ff') {
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.006;
+  ring.visible = false;
+  ring.userData.activationIndicator = true;
   return { ring, ringMat };
 }
 
@@ -281,6 +283,12 @@ export function createEquipmentManager(): SmartEquipmentManager {
   root.name = 'MedicalEquipmentBay';
 
   const devices = {} as Record<EquipmentDeviceId, SmartEquipmentDevice>;
+
+  const setActivationIndicators = (group: THREE.Group, visible: boolean) => {
+    group.traverse((object) => {
+      if (object.userData.activationIndicator) object.visible = visible;
+    });
+  };
 
   const darkChassisMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.45 });
   const whiteBodyMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3, metalness: 0.1 });
@@ -1361,7 +1369,7 @@ export function createEquipmentManager(): SmartEquipmentManager {
   {
     const group = new THREE.Group();
     group.position.set(-0.3, 0.65, -0.16);
-    group.userData = { id: 'MECHANICAL_CPR', deviceKey: 'mechanical_cpr' };
+    group.userData = { id: 'MECHANICAL_CPR', deviceKey: 'mechanical_cpr', deployOnActivation: true };
 
     // Rigid C-arch straddling the 0.68m cot at chest level
     const sideLegL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.56, 0.08), darkChassisMat);
@@ -1421,7 +1429,9 @@ export function createEquipmentManager(): SmartEquipmentManager {
     if (!dev.active) {
       dev.active = true;
       dev.group.visible = true;
-      dev.animScale = 0.05;
+      dev.animScale = 1;
+      dev.group.scale.setScalar(1);
+      setActivationIndicators(dev.group, true);
     }
     return true;
   }
@@ -1430,8 +1440,10 @@ export function createEquipmentManager(): SmartEquipmentManager {
     const dev = devices[id];
     if (!dev) return false;
     dev.active = false;
-    dev.group.visible = false;
-    dev.animScale = 0;
+    dev.group.visible = dev.group.userData.deployOnActivation !== true;
+    dev.animScale = 1;
+    dev.group.scale.setScalar(1);
+    setActivationIndicators(dev.group, false);
     return true;
   }
 
@@ -1448,6 +1460,12 @@ export function createEquipmentManager(): SmartEquipmentManager {
 
   function getActiveIds(): EquipmentDeviceId[] {
     return (Object.keys(devices) as EquipmentDeviceId[]).filter((k) => devices[k].active);
+  }
+
+  for (const dev of Object.values(devices)) {
+    dev.group.visible = dev.group.userData.deployOnActivation !== true;
+    dev.animScale = 1;
+    dev.group.scale.setScalar(1);
   }
 
   function update(dt: number, elapsed: number, vitals: SmartVitalsInput) {
