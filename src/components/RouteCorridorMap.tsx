@@ -5,6 +5,14 @@ import { Navigation, Clock } from 'lucide-react';
 export const RouteCorridorMap: React.FC = () => {
   const { state } = useDigitalTwin();
   const { location, speedKmh } = state.ambulance;
+  const isPlaying = state.playbackState === 'PLAYING';
+  const routeStatus = isPlaying
+    ? 'LIVE DEMO'
+    : state.currentStage === 'COMPLETED'
+      ? 'ARRIVED'
+      : state.playbackState === 'PAUSED'
+        ? 'PAUSED'
+        : 'READY';
 
   // Calculate animated position along SVG curve based on location.progressPercent (0 - 100)
   const progress = Math.min(100, Math.max(0, location.progressPercent));
@@ -51,16 +59,16 @@ export const RouteCorridorMap: React.FC = () => {
           </div>
           <div>
             <h4 style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-navy)', lineHeight: 1.1 }}>
-              Simulated Route Preview
+              Live Demo Route
             </h4>
             <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)' }}>
-              Illustrative corridor status · not connected to GPS
+              {location.corridor} · simulated, not GPS
             </span>
           </div>
         </div>
 
-        <span className="badge badge-simulation" style={{ fontSize: '10px' }}>
-          SIMULATED ROUTE
+        <span className={`badge ${isPlaying ? 'badge-live' : 'badge-simulation'}`} style={{ fontSize: '10px' }}>
+          {routeStatus}
         </span>
       </div>
 
@@ -95,9 +103,11 @@ export const RouteCorridorMap: React.FC = () => {
           <path
             d="M 30,100 C 130,30 250,110 360,40"
             fill="none"
-            stroke="var(--color-sky-blue)"
+            stroke="#0ea5e9"
             strokeWidth="6"
             strokeLinecap="round"
+            pathLength="100"
+            strokeDasharray={`${progress} 100`}
           />
 
           {/* Start Point (Pickup) */}
@@ -145,7 +155,7 @@ export const RouteCorridorMap: React.FC = () => {
           }}
         >
           <Clock size={12} color="var(--color-sky-blue)" />
-          Simulated ETA: {location.etaMinutes.toString().padStart(2, '0')}:{location.etaSeconds.toString().padStart(2, '0')}
+          Demo ETA: {location.etaMinutes.toString().padStart(2, '0')}:{location.etaSeconds.toString().padStart(2, '0')}
         </div>
       </div>
 
@@ -153,7 +163,7 @@ export const RouteCorridorMap: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', textAlign: 'center' }}>
         <div style={{ padding: '6px', backgroundColor: 'var(--color-bg-app)', borderRadius: '8px' }}>
           <span style={{ fontSize: '10.5px', color: 'var(--color-text-secondary)', display: 'block' }}>
-            Simulated speed
+            Demo speed
           </span>
           <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-navy)', fontFamily: 'var(--font-mono)' }}>
             {speedKmh} km/h
@@ -162,7 +172,7 @@ export const RouteCorridorMap: React.FC = () => {
 
         <div style={{ padding: '6px', backgroundColor: 'var(--color-bg-app)', borderRadius: '8px' }}>
           <span style={{ fontSize: '10.5px', color: 'var(--color-text-secondary)', display: 'block' }}>
-            Simulated distance
+            Demo distance
           </span>
           <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--color-navy)', fontFamily: 'var(--font-mono)' }}>
             {location.distanceRemainingKm} km
