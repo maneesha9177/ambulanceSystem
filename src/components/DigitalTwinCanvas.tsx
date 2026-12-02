@@ -175,6 +175,8 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
     let lastManualStretcherExtended = stateRef.current.ambulance.stretcherExtended;
     let manualEquipmentOverride = false;
     let autoSimDevicesDeployed = false;
+    let boardingDoorOverride: boolean | null = null;
+    let closingDoorOverrideElapsed = 0;
 
     const buildVitalsInput = (): SmartVitalsInput => {
       const s = stateRef.current;
@@ -197,7 +199,8 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
     };
 
     const patient = createPatient();
-    patient.setOnStretcher();
+    if (skipRollIn) patient.setOnStretcher();
+    else patient.hide();
     env.scene.add(patient.root);
 
     const emitSmartState = () => {
@@ -246,27 +249,38 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       localScanProgress = 0;
       localScanComplete = false;
       patientDisplayPhase = 'BOARDING';
-      localScanStatusText = 'Patient on scanning bed rolling into ambulance…';
+      localScanStatusText = 'Deploying an empty stretcher for patient boarding…';
+      boardingDoorOverride = true;
+      closingDoorOverrideElapsed = 0;
       ambulance.setDoorsOpen(true);
       ambulance.setCutaway(true);
-      patient.setOnStretcher();
+      patient.hide();
       emitSmartState();
 
-      ambulance.startStretcherLoad(() => {
-        patientDisplayPhase = 'ON STRETCHER';
-        localScanStatusText = 'Bed locked. Running Smart Trauma Scan…';
-        if (!manualEquipmentOverride) {
-          ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
-          selectedDeviceId = 'defib';
-        }
-        if (focusPatientAfter && stateRef.current.currentStage === 'IDLE') {
-          env.focusCamera('interior', 0.95);
-          setCameraPresetRef.current('INTERIOR');
-        }
-        if (stateRef.current.currentStage === 'IDLE') {
-          scanner.startScan();
-        }
+      ambulance.startStretcherDeploy(() => {
+        patient.setOnStretcher();
+        localScanStatusText = 'Patient secured on the empty stretcher; returning to ambulance…';
         emitSmartState();
+        ambulance.startStretcherLoad(() => {
+          patientDisplayPhase = 'ON STRETCHER';
+          localScanStatusText = 'Stretcher secured inside. Closing rear doors…';
+          ambulance.setDoorsOpen(false);
+          boardingDoorOverride = false;
+          closingDoorOverrideElapsed = 0;
+          if (!manualEquipmentOverride) {
+            ROUTINE_TRANSPORT_DEVICE_IDS.forEach((id) => equipment.activateDevice(id));
+            selectedDeviceId = 'defib';
+          }
+          if (focusPatientAfter && stateRef.current.currentStage === 'IDLE') {
+            env.focusCamera('interior', 0.95);
+            setCameraPresetRef.current('INTERIOR');
+          }
+          if (stateRef.current.currentStage === 'IDLE') {
+            scanner.startScan();
+            localScanStatusText = 'Doors closed. Running simulated trauma scan…';
+          }
+          emitSmartState();
+        });
       });
     };
 
@@ -424,7 +438,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
         scanner.stopScan();
         scanner.setExternalProgress(null);
         ambulance.setStretcherExtended(false, true);
-        patient.setOnStretcher();
+        patient.hide();
         ambulance.root.position.set(0, 0, -9);
         return;
       }
@@ -432,7 +446,7 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       if (stage === 'AMBULANCE_STOPPED' || stage === 'REAR_DOORS_OPEN') {
         ambulance.root.position.set(0, 0, 0);
         ambulance.setStretcherExtended(false, true);
-        patient.setOnStretcher();
+        patient.hide();
         scanner.setExternalProgress(null);
         return;
       }
@@ -440,9 +454,12 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       if (stage === 'STRETCHER_DEPLOYS' || stage === 'PATIENT_LOADING') {
         ambulance.root.position.set(0, 0, 0);
         ambulance.setStretcherExtended(true);
-        patient.setOnStretcher();
+        if (stage === 'STRETCHER_DEPLOYS') patient.hide();
+        else patient.setOnStretcher();
         patientDisplayPhase = 'BOARDING';
-        localScanStatusText = 'Patient on scanning bed outside ambulance…';
+        localScanStatusText = stage === 'STRETCHER_DEPLOYS'
+          ? 'Empty stretcher deploying outside the ambulance…'
+          : 'Patient secured on the deployed stretcher…';
         scanner.setExternalProgress(null);
         emitSmartState();
         return;
@@ -524,7 +541,14 @@ export const DigitalTwinCanvas: React.FC<DigitalTwinCanvasProps> = ({
       }
 
       ambulance.setCutaway(skipRollIn ? true : s.ambulance.cutawayActive);
-      ambulance.setDoorsOpen(skipRollIn ? true : s.ambulance.rearDoorsOpen);
+      const doorsOpen = boardingDoorOverride ?? s.ambulance.rearDoorsOpen;
+      ambulance.setDoorsOpen(skipRollIn ? true : doorsOpen);
+      if (boardingDoorOverride === false) {
+        closingDoorOverrideElapsed += rawDt;
+        if (closingDoorOverrideElapsed >= 0.9 && !s.ambulance.rearDoorsOpen) {
+          boardingDoorOverride = null;
+        }
+      }
       ambulance.setStretcherLocked(s.ambulance.stretcherLocked);
 
       let wheelSpin = 0;

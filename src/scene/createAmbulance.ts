@@ -259,6 +259,7 @@ export interface SmartAmbulanceController {
   setCutaway: (enabled: boolean) => void;
   setDoorsOpen: (open: boolean) => void;
   setStretcherExtended: (extended: boolean, immediate?: boolean) => void;
+  startStretcherDeploy: (onDeployed: () => void) => void;
   setStretcherLocked: (locked: boolean) => void;
   startStretcherLoad: (onLoaded?: () => void) => void;
   isCutaway: () => boolean;
@@ -507,7 +508,14 @@ export function createAmbulance(): SmartAmbulanceController {
   hoodBadge.rotation.x = 0.42;
   frontNoseGroup.add(hoodBadge);
 
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.08, 1.12, 0.06), glassMat);
+  const windshieldShape = new THREE.Shape();
+  windshieldShape.moveTo(-1.04, -0.5);
+  windshieldShape.lineTo(1.04, -0.5);
+  windshieldShape.lineTo(0.9, 0.5);
+  windshieldShape.lineTo(-0.9, 0.5);
+  windshieldShape.closePath();
+
+  const windshield = new THREE.Mesh(new THREE.ShapeGeometry(windshieldShape), glassMat);
   windshield.position.set(0, 1.82, -2.49);
   windshield.rotation.x = -0.66;
   frontNoseGroup.add(windshield);
@@ -515,16 +523,26 @@ export function createAmbulance(): SmartAmbulanceController {
   // Windshield wiper blades
   for (const wx of [-0.46, 0.36]) {
     const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.022, 0.025), darkMetalMat);
-    wiper.position.set(wx, 1.46, -2.77);
+    wiper.position.set(wx, 1.52, -2.78);
     wiper.rotation.z = 0.14;
     frontNoseGroup.add(wiper);
   }
 
   for (const sx of [-1.09, 1.09]) {
-    const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.16, 0.1), bodyWhiteMat);
-    aPillar.position.set(sx, 1.82, -2.49);
+    const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.08, 0.11), bodyWhiteMat);
+    aPillar.position.set(sx * 0.91, 1.82, -2.49);
     aPillar.rotation.x = -0.66;
     frontNoseGroup.add(aPillar);
+  }
+
+  for (const y of [1.32, 2.32]) {
+    const windshieldRail = new THREE.Mesh(
+      new THREE.BoxGeometry(y > 2 ? 1.82 : 2.08, 0.08, 0.11),
+      bodyWhiteMat,
+    );
+    windshieldRail.position.set(0, y, -2.49);
+    windshieldRail.rotation.x = -0.66;
+    frontNoseGroup.add(windshieldRail);
   }
 
   const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.08, 2.0), darkMetalMat);
@@ -751,6 +769,42 @@ export function createAmbulance(): SmartAmbulanceController {
   interiorLight.position.set(0, 2.45, 0.65);
   root.add(interiorLight);
 
+  // Fixed simulated scanner gantry; the animated scan arch travels inside this cabin-mounted frame.
+  const scannerFrame = new THREE.Group();
+  scannerFrame.name = 'SimulatedCabinScanner';
+  scannerFrame.userData = { id: 'SIMULATED_SCANNER' };
+  const scannerFrameMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    emissive: '#0284c7',
+    emissiveIntensity: 0.28,
+    metalness: 0.55,
+    roughness: 0.3,
+  });
+  const scannerArch = new THREE.Mesh(
+    new THREE.TorusGeometry(0.52, 0.035, 10, 32),
+    scannerFrameMat,
+  );
+  scannerArch.position.set(-0.3, 1.38, 0.08);
+  scannerArch.scale.set(1.12, 1, 1);
+  scannerFrame.add(scannerArch);
+  for (const x of [-0.84, 0.24]) {
+    const guideRail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 0.045, 1.68),
+      chromeMat,
+    );
+    guideRail.position.set(x, 1.38, 0.08);
+    scannerFrame.add(guideRail);
+    for (const z of [-0.76, 0.92]) {
+      const support = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.62, 0.045),
+        scannerFrameMat,
+      );
+      support.position.set(x, 1.03, z);
+      scannerFrame.add(support);
+    }
+  }
+  root.add(scannerFrame);
+
   const ledStripGeo = new THREE.BoxGeometry(0.08, 0.04, 3.2);
   const ledStripL = new THREE.Mesh(ledStripGeo, cyanAccentMat);
   ledStripL.position.set(-0.62, 2.58, 0.65);
@@ -940,6 +994,9 @@ export function createAmbulance(): SmartAmbulanceController {
   let stretcherLoadElapsed = 0;
   const STRETCHER_LOAD_DURATION = 3.0;
   let onStretcherLoadedCb: (() => void) | undefined;
+  let stretcherDeployElapsed = 0;
+  let onStretcherDeployedCb: (() => void) | undefined;
+  const STRETCHER_DEPLOY_DURATION = 2.6;
 
   function computeStretcherOffsetY(offsetZ: number) {
     // Outside bay floor is Y=0.03, cabin floor is Y=0.65; ramp slopes Z=4.15 -> 2.65
@@ -971,6 +1028,8 @@ export function createAmbulance(): SmartAmbulanceController {
 
   function setStretcherExtended(extended: boolean, immediate = false) {
     stretcherLoading = false;
+    onStretcherLoadedCb = undefined;
+    onStretcherDeployedCb = undefined;
     targetStretcherZ = extended ? 3.4 : 0;
     if (immediate) {
       currentStretcherZ = targetStretcherZ;
@@ -984,11 +1043,24 @@ export function createAmbulance(): SmartAmbulanceController {
   }
 
   function startStretcherLoad(onLoaded?: () => void) {
+    onStretcherDeployedCb = undefined;
     onStretcherLoadedCb = onLoaded;
     stretcherLoading = true;
     stretcherLoadElapsed = 0;
     currentStretcherZ = 3.4;
     targetStretcherZ = 0;
+    stretcher.position.z = currentStretcherZ;
+    stretcher.position.y = computeStretcherOffsetY(currentStretcherZ);
+    setStretcherLocked(false);
+  }
+
+  function startStretcherDeploy(onDeployed: () => void) {
+    onStretcherLoadedCb = undefined;
+    onStretcherDeployedCb = onDeployed;
+    stretcherLoading = true;
+    stretcherDeployElapsed = 0;
+    currentStretcherZ = 0;
+    targetStretcherZ = 3.4;
     stretcher.position.z = currentStretcherZ;
     stretcher.position.y = computeStretcherOffsetY(currentStretcherZ);
     setStretcherLocked(false);
@@ -1005,7 +1077,19 @@ export function createAmbulance(): SmartAmbulanceController {
     leftDoorPivot.rotation.y = -currentDoorAngle;
     rightDoorPivot.rotation.y = currentDoorAngle;
 
-    if (stretcherLoading) {
+    if (stretcherLoading && onStretcherDeployedCb) {
+      stretcherDeployElapsed += dt;
+      const t = Math.min(stretcherDeployElapsed / STRETCHER_DEPLOY_DURATION, 1);
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      currentStretcherZ = THREE.MathUtils.lerp(0, 3.4, ease);
+      if (t >= 1) {
+        stretcherLoading = false;
+        currentStretcherZ = 3.4;
+        const cb = onStretcherDeployedCb;
+        onStretcherDeployedCb = undefined;
+        cb?.();
+      }
+    } else if (stretcherLoading) {
       stretcherLoadElapsed += dt;
       const t = Math.min(stretcherLoadElapsed / STRETCHER_LOAD_DURATION, 1);
       const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -1053,6 +1137,7 @@ export function createAmbulance(): SmartAmbulanceController {
     setCutaway,
     setDoorsOpen,
     setStretcherExtended,
+    startStretcherDeploy,
     setStretcherLocked,
     startStretcherLoad,
     isCutaway: () => cutawayEnabled,

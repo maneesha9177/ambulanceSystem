@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
-export type PatientInternalPhase = 'walking' | 'settling' | 'on_stretcher' | 'standing';
+export type PatientInternalPhase = 'hidden' | 'walking' | 'settling' | 'on_stretcher' | 'standing';
 export type PatientDisplayPhase = 'BOARDING' | 'POSITIONING' | 'ON STRETCHER' | 'READY';
 
 export interface SmartPatientController {
   root: THREE.Group;
+  hide: () => void;
   resetToWalk: () => void;
   setStandingReady: () => void;
   setOnStretcher: () => void;
@@ -149,7 +150,7 @@ export function createPatient({
   bodyPivot.add(leftLeg.hip);
   bodyPivot.add(rightLeg.hip);
 
-  let phase: PatientInternalPhase = 'on_stretcher';
+  let phase: PatientInternalPhase = 'hidden';
 
   function resetLimbsNeutral() {
     leftLeg.hip.rotation.set(0, 0, 0);
@@ -187,7 +188,12 @@ export function createPatient({
     setOnStretcher();
   }
 
-  setOnStretcher();
+  function hide() {
+    phase = 'hidden';
+    root.visible = false;
+  }
+
+  hide();
 
   function update(_dt: number, elapsed: number, stretcherOffsetZ = 0, stretcherOffsetY = 0) {
     root.position.set(-0.3, 1.33 + stretcherOffsetY, 1.08 + stretcherOffsetZ);
@@ -199,6 +205,7 @@ export function createPatient({
 
   return {
     root,
+    hide,
     resetToWalk,
     setStandingReady,
     setOnStretcher,
